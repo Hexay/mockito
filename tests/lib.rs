@@ -1913,6 +1913,23 @@ fn test_match_partial_query_by_urlencoded_all_of() {
 }
 
 #[test]
+fn test_match_query_with_repeated_parameter() {
+    let mut s = Server::new();
+    s.mock("GET", "/")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("tag".into(), "a".into()),
+            Matcher::UrlEncoded("tag".into(), "b".into()),
+        ]))
+        .create();
+
+    let (status, _, _) = request(s.host_with_port(), "GET /?tag=a&tag=b", "");
+    assert_eq!("HTTP/1.1 200 OK\r\n", status);
+
+    let (status, _, _) = request(s.host_with_port(), "GET /?tag=a", "");
+    assert_eq!("HTTP/1.1 501 Not Implemented\r\n", status);
+}
+
+#[test]
 fn test_match_query_with_non_percent_url_escaping() {
     let mut s = Server::new();
     let host = s.host_with_port();
