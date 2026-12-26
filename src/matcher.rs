@@ -160,23 +160,20 @@ impl Matcher {
             Matcher::Binary(_) => false,
             Matcher::Regex(ref regex) => Regex::new(regex).unwrap().is_match(other),
             Matcher::Json(ref json_obj) => {
-                let other: serde_json::Value = serde_json::from_str(other).unwrap();
-                *json_obj == other
+                parse_json(other).is_some_and(|other| *json_obj == other)
             }
             Matcher::JsonString(ref value) => {
                 let value: serde_json::Value = serde_json::from_str(value).unwrap();
-                let other: serde_json::Value = serde_json::from_str(other).unwrap();
-                value == other
+                parse_json(other).is_some_and(|other| value == other)
             }
-            Matcher::PartialJson(ref json_obj) => {
-                let actual: serde_json::Value = serde_json::from_str(other).unwrap();
-                let expected = json_obj.clone();
-                assert_json_matches_no_panic(&actual, &expected, compare_json_config).is_ok()
-            }
+            Matcher::PartialJson(ref json_obj) => parse_json(other).is_some_and(|actual| {
+                assert_json_matches_no_panic(&actual, json_obj, compare_json_config).is_ok()
+            }),
             Matcher::PartialJsonString(ref value) => {
                 let expected: serde_json::Value = serde_json::from_str(value).unwrap();
-                let actual: serde_json::Value = serde_json::from_str(other).unwrap();
-                assert_json_matches_no_panic(&actual, &expected, compare_json_config).is_ok()
+                parse_json(other).is_some_and(|actual| {
+                    assert_json_matches_no_panic(&actual, &expected, compare_json_config).is_ok()
+                })
             }
             Matcher::UrlEncoded(ref expected_field, ref expected_value) => {
                 serde_urlencoded::from_str::<HashMap<String, String>>(other)
@@ -193,6 +190,10 @@ impl Matcher {
             Matcher::Missing => other.is_empty(),
         }
     }
+}
+
+fn parse_json(text: &str) -> Option<serde_json::Value> {
+    serde_json::from_str(text).ok()
 }
 
 #[derive(Clone, PartialEq, Debug)]

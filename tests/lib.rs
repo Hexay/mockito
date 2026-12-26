@@ -432,6 +432,33 @@ fn test_match_body_with_json() {
 }
 
 #[test]
+fn test_json_matchers_with_other_body() {
+    let mut s = Server::new();
+    let matchers = [
+        Matcher::Json(json!({"hello":"world"})),
+        Matcher::JsonString(r#"{"hello":"world"}"#.to_string()),
+        Matcher::PartialJson(json!({"hello":"world"})),
+        Matcher::PartialJsonString(r#"{"hello":"world"}"#.to_string()),
+    ];
+    for matcher in matchers {
+        s.mock("POST", "/").match_body(matcher).create();
+    }
+    s.mock("POST", "/")
+        .match_body("plain")
+        .with_status(202)
+        .create();
+
+    for (body, expected) in [
+        ("plain", "HTTP/1.1 202 Accepted\r\n"),
+        ("", "HTTP/1.1 501 Not Implemented\r\n"),
+        (r#"{"hello":"world"}"#, "HTTP/1.1 200 OK\r\n"),
+    ] {
+        let (status, _, _) = request_with_body(s.host_with_port(), "POST /", "", body);
+        assert_eq!(expected, status);
+    }
+}
+
+#[test]
 fn test_match_body_with_more_headers_with_json() {
     let mut s = Server::new();
     s.mock("POST", "/")
